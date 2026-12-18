@@ -1,0 +1,7 @@
+* text=auto
+*.bat text eol=crlf
+*.pptx binary
+*.pdf binary
+*.png binary
+*.pkl binary
+*.task binary

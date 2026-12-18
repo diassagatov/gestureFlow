@@ -1,0 +1,45 @@
+{
+  "model": "LightGBM [full]",
+  "family": "classic",
+  "macro_f1": 0.9926274418061188,
+  "accuracy": 0.9921632124352332,
+  "ftr": 0.006985294117647059,
+  "latency_ms_median": 0.9340499818790704,
+  "latency_ms_p95": 2.075259960838594,
+  "size_kb": 6657.6748046875,
+  "selection_rule": "p95 latency <= 5 ms, size <= 10 MB, max(macro_F1 - FTR)",
+  "candidates": [
+    [
+      "LightGBM [full]",
+      0.9856
+    ],
+    [
+      "MLP 256x256x128 [raw, aug]",
+      0.9832
+    ],
+    [
+      "MLP 128x64 [full, aug]",
+      0.9811
+    ],
+    [
+      "SVM (RBF) [full]",
+      0.9805
+    ],
+    [
+      "SVM (RBF) [raw]",
+      0.9796
+    ],
+    [
+      "Logistic Regression [full]",
+      0.9748
+    ],
+    [
+      "Logistic Regression [raw]",
+      0.9518
+    ],
+    [
+      "MLP 256x128 [raw, aug]",
+      -0.7827
+    ]
+  ]
+}

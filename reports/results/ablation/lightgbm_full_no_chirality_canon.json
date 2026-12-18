@@ -1,0 +1,89 @@
+{
+  "model": "LightGBM [full] | no chirality canon",
+  "family": "classic",
+  "n": 15440,
+  "accuracy": 0.9920336787564766,
+  "macro_f1": 0.9925301515498566,
+  "ftr": 0.006617647058823529,
+  "command_recall": 0.9913,
+  "ftr_at_thr": 0.005147058823529412,
+  "recall_at_thr": 0.9904,
+  "threshold": 0.8,
+  "latency_ms_median": 0.9375500376336277,
+  "latency_ms_p95": 1.129605044843629,
+  "size_kb": 9919.107421875,
+  "per_class": {
+    "one": {
+      "precision": 0.9871175523349437,
+      "recall": 0.9808,
+      "f1": 0.9839486356340289,
+      "support": 2500
+    },
+    "peace": {
+      "precision": 0.9959839357429718,
+      "recall": 0.992,
+      "f1": 0.9939879759519038,
+      "support": 2500
+    },
+    "ok": {
+      "precision": 0.9988004798080767,
+      "recall": 0.9992,
+      "f1": 0.999000199960008,
+      "support": 2500
+    },
+    "rock": {
+      "precision": 0.9983916365098512,
+      "recall": 0.9932,
+      "f1": 0.9957890515339883,
+      "support": 2500
+    },
+    "other": {
+      "precision": 0.9864914202263599,
+      "recall": 0.9933823529411765,
+      "f1": 0.9899248946693534,
+      "support": 5440
+    }
+  },
+  "confusion": [
+    [
+      2452,
+      6,
+      0,
+      1,
+      41
+    ],
+    [
+      4,
+      2480,
+      0,
+      0,
+      16
+    ],
+    [
+      0,
+      0,
+      2498,
+      0,
+      2
+    ],
+    [
+      2,
+      0,
+      0,
+      2483,
+      15
+    ],
+    [
+      26,
+      4,
+      3,
+      3,
+      5404
+    ]
+  ],
+  "extra": {
+    "fit_seconds": 16.1,
+    "aspect_correct": true,
+    "canonical_chirality": false
+  }
+}

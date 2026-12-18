@@ -1,0 +1,89 @@
+{
+  "model": "MLP 256x128 [full, aug] | no aspect fix, no chirality",
+  "family": "neural",
+  "n": 15440,
+  "accuracy": 0.989961139896373,
+  "macro_f1": 0.9906172232153052,
+  "ftr": 0.011213235294117647,
+  "command_recall": 0.9906,
+  "ftr_at_thr": 0.002022058823529412,
+  "recall_at_thr": 0.9814,
+  "threshold": 0.8,
+  "latency_ms_median": 0.40839999564923346,
+  "latency_ms_p95": 0.9077049850020558,
+  "size_kb": 216.1591796875,
+  "per_class": {
+    "one": {
+      "precision": 0.9818913480885312,
+      "recall": 0.976,
+      "f1": 0.9789368104312939,
+      "support": 2500
+    },
+    "peace": {
+      "precision": 0.9928057553956835,
+      "recall": 0.9936,
+      "f1": 0.9932027189124351,
+      "support": 2500
+    },
+    "ok": {
+      "precision": 0.9972055888223553,
+      "recall": 0.9992,
+      "f1": 0.9982017982017982,
+      "support": 2500
+    },
+    "rock": {
+      "precision": 0.9975903614457832,
+      "recall": 0.9936,
+      "f1": 0.9955911823647294,
+      "support": 2500
+    },
+    "other": {
+      "precision": 0.9855258336386955,
+      "recall": 0.9887867647058823,
+      "f1": 0.987153606166269,
+      "support": 5440
+    }
+  },
+  "confusion": [
+    [
+      2440,
+      4,
+      0,
+      3,
+      53
+    ],
+    [
+      5,
+      2484,
+      0,
+      0,
+      11
+    ],
+    [
+      0,
+      0,
+      2498,
+      0,
+      2
+    ],
+    [
+      2,
+      1,
+      0,
+      2484,
+      13
+    ],
+    [
+      38,
+      13,
+      7,
+      3,
+      5379
+    ]
+  ],
+  "extra": {
+    "fit_seconds": 30.2,
+    "aspect_correct": false,
+    "canonical_chirality": false
+  }
+}

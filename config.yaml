@@ -1,0 +1,38 @@
+# GestureFlow configuration
+paths:
+  # Large data lives outside OneDrive so it is not synced.
+  data_dir: C:/gestureflow_data
+  models_dir: models          # relative to the project root
+  reports_dir: reports
+
+classes: [one, peace, ok, rock, other]
+
+# Gesture -> presentation command. Keys use pynput names
+# (https://pynput.readthedocs.io/en/latest/keyboard.html#pynput.keyboard.Key).
+commands:
+  one:   {name: Next,               key: right}
+  peace: {name: Previous,           key: left}
+  ok:    {name: Start presentation, key: f5}
+  rock:  {name: End presentation,   key: esc}
+  # Google Slides starts with Ctrl+F5:  ok: {name: Start presentation, key: f5, modifiers: [ctrl]}
+
+trigger:
+  min_confidence: 0.80      # per-frame probability needed to count a frame
+  hold_seconds: 0.5         # Next / Previous must be held this long
+  hold_seconds_long: 0.8    # Start / End must be held this long (concept FSM value)
+  long_hold_gestures: [ok, rock]
+  hold_ratio: 0.8           # share of frames inside the hold window that must agree
+  cooldown_seconds: 1.0     # no command at all during this time after a trigger
+  require_release: true     # the hand must leave the gesture before it can fire again
+
+camera:
+  index: 0
+  width: 1280
+  height: 720
+
+app:
+  model: models/best        # folder produced by scripts/08_select_best.py
+  preview: true
+  topmost: true
+  mirror_preview: true
+  log_file: reports/live_log.csv

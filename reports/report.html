@@ -1,0 +1,580 @@
+<html><head><meta charset='utf-8'><style>body{font-family:Calibri,Arial;font-size:11pt;color:#0f172a;max-width:900px}h1{font-size:22pt;color:#0f172a}h2{font-size:16pt;color:#1e3a8a;border-bottom:1px solid #cbd5e1}h3{font-size:13pt;color:#1e40af}table{border-collapse:collapse;font-size:9pt}td,th{border:1px solid #cbd5e1;padding:3px 6px}th{background:#eff6ff}img{width:16cm}code{font-family:Consolas;font-size:9pt}</style></head><body><h1>GestureFlow: Touchless Presentation Control via Real-Time Hand Gesture Recognition</h1>
+<p><strong>Author:</strong> Dias Sagatov<br />
+<strong>Project:</strong> SIS final submission<br />
+<strong>Date:</strong> 18 December 2026</p>
+<h2>Abstract</h2>
+<p>GestureFlow lets a presenter control slides from an ordinary webcam with four static hand gestures: one finger (Next), V sign (Previous), OK (Start presentation) and rock sign (End presentation). We compared 17 recognisers, from a non-AI skin-colour baseline and hand-written finger rules to classical machine learning, neural networks on landmarks and fine-tuned image CNNs, on the public HaGRIDv2 dataset (1,308,352 annotated hands, 64,155 people) with subject-disjoint splits. A LightGBM classifier on 82 landmark features reached <strong>99.26% macro-F1</strong> and a <strong>0.70% false-trigger rate</strong> on 15,440 unseen hands, 24x fewer accidental commands than the rule baseline (17.0%), in 0.9 ms per frame on a laptop CPU. A finite-state machine turns frame predictions into keystrokes and ships as a one-click Windows app (<code>run.bat</code>). In a live webcam test the system executed 93.3% of 120 requested commands correctly, with 1 false trigger in 3.0 minutes of natural talking.</p>
+<h2>1. Problem and motivation</h2>
+<p>Presenters are tied to the laptop keyboard or a physical clicker. The concept phase identified the core risk: simple rule-based video analysis is brittle under changing light and backgrounds, and speakers move their hands constantly, so the main engineering problem is not recognising a gesture once but <strong>never firing a command by accident</strong>. Target users are lecturers, students defending projects and lab presenters.</p>
+<p>Research questions:</p>
+<ol>
+<li>How much does learning improve over hand-written geometry rules and a classic colour/contour baseline?</li>
+<li>Do image CNNs beat lightweight models on hand landmarks, and at what CPU cost?</li>
+<li>Which preprocessing steps matter, and how much data is needed?</li>
+<li>Does the complete system meet the concept target of &gt; 90% correct triggers in live use?</li>
+</ol>
+<h2>2. System overview</h2>
+<p><img alt="pipeline" src="figures/pipeline.png" /></p>
+<table>
+<thead>
+<tr>
+<th>Gesture (HaGRID class)</th>
+<th>Command</th>
+<th>Key</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>one</code></td>
+<td>Next</td>
+<td><code>right</code></td>
+</tr>
+<tr>
+<td><code>peace</code></td>
+<td>Previous</td>
+<td><code>left</code></td>
+</tr>
+<tr>
+<td><code>ok</code></td>
+<td>Start presentation</td>
+<td><code>f5</code></td>
+</tr>
+<tr>
+<td><code>rock</code></td>
+<td>End presentation</td>
+<td><code>esc</code></td>
+</tr>
+</tbody>
+</table>
+<p>All other hand poses, and hands with no gesture, form the class <code>other</code>, which must never produce a key.</p>
+<h2>3. Data</h2>
+<p><strong>Source.</strong> HaGRIDv2 (Kapitanov et al., WACV 2024; Nuzhdin et al., 2024) contains 34 gesture classes. Its annotation release includes MediaPipe hand landmarks for 1,308,352 hands in 1,024,977 images of 64,155 people, so landmark models can be trained without the 1.5 TB of images.</p>
+<p><strong>Classes.</strong> The four command gestures keep their labels. <code>other</code> is built from all 30 remaining classes (including <code>peace_inverted</code>, <code>two_up</code>, <code>three</code>, <code>point</code> and <code>no_gesture</code>), with an equal cap per source class, so negatives cover the full range of poses a speaker produces, including close look-alikes of the commands.</p>
+<p><strong>Splits.</strong> HaGRID's train/val/test splits are subject-based; we verified this: train/val share 0 people, val/test 0 and train/test 2 out of 64,155. All scores are therefore on people the models have never seen.</p>
+<p><img alt="dataset" src="figures/dataset.png" /></p>
+<p><strong>Coordinate check.</strong> MediaPipe normalises x by image width and y by height, which distorts hand geometry on non-square photos. We read the true size of every sampled image from its JPEG header (one HTTP range request per image, 64,080 images, no full download) and converted landmarks back to isotropic pixels. To confirm the convention we re-ran MediaPipe on 60 original images: the median deviation from the annotation was 0.18% of the image size (90% of hands within 2%).</p>
+<p><strong>Normalisation.</strong> (1) wrist moved to the origin, (2) division by palm size (largest wrist-MCP distance), (3) x mirrored when the palm cross-product is negative, so left and right hands share one canonical form. Rotation is kept on purpose: HaGRID separates <code>peace</code> from <code>peace_inverted</code> only by orientation. Optional engineered features add 15 joint angles, 10 fingertip distances, 5 tip-to-wrist distances and 5 finger directions (sin/cos), giving 82 inputs (<code>[full]</code>) instead of 42 (<code>[raw]</code>).</p>
+<p><img alt="poses" src="figures/mean_poses.png" /></p>
+<h2>4. Methods</h2>
+<table>
+<thead>
+<tr>
+<th>Family</th>
+<th>Models</th>
+<th>Input</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>No-AI baseline (concept)</td>
+<td>YCrCb skin mask, largest contour, convexity defects, finger counting</td>
+<td>hand crop</td>
+</tr>
+<tr>
+<td>Geometry rules (concept)</td>
+<td>finger extended/folded from joint angles + decision table; 3 thresholds grid-searched on train</td>
+<td>landmarks</td>
+</tr>
+<tr>
+<td>Classical ML</td>
+<td>k-NN, Logistic Regression, SVM (RBF), Random Forest, LightGBM</td>
+<td>landmarks, raw or full features</td>
+</tr>
+<tr>
+<td>Neural nets on landmarks</td>
+<td>MLPs (128x64, 256x128, 256x256x128), AdamW, cosine LR, label smoothing, class weights, rotation/scale/aspect/jitter augmentation, early stopping; exported to pure NumPy</td>
+<td>landmarks</td>
+</tr>
+<tr>
+<td>Image CNNs</td>
+<td>MobileNetV3-Small, ResNet-18, EfficientNet-B0, ImageNet weights, full fine-tuning on CPU</td>
+<td>128 px hand crop</td>
+</tr>
+</tbody>
+</table>
+<p>Hyper-parameters were chosen on the validation split only; the test split was used once per final model. <strong>Metrics.</strong> Accuracy and macro-F1; <strong>false-trigger rate (FTR)</strong> = share of <code>other</code> hands classified as a command; command recall; FTR/recall at the app's 0.8 confidence threshold; CPU latency for one hand (batch = 1, median and p95 over 300 calls, as in the live loop) and serialized size.</p>
+<h2>5. Results</h2>
+<h3>5.1 Landmark models (HaGRID test, 15440 hands)</h3>
+<table>
+<thead>
+<tr>
+<th>Model</th>
+<th>macro-F1</th>
+<th>Accuracy</th>
+<th>FTR</th>
+<th>FTR@0.8</th>
+<th>Recall@0.8</th>
+<th>Latency ms</th>
+<th>p95 ms</th>
+<th>Size</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>LightGBM [full]</td>
+<td>99.26</td>
+<td>99.22</td>
+<td>0.70%</td>
+<td>0.55%</td>
+<td>99.06%</td>
+<td>0.93</td>
+<td>2.08</td>
+<td>6.5 MB</td>
+</tr>
+<tr>
+<td>LightGBM [raw]</td>
+<td>99.17</td>
+<td>99.11</td>
+<td>0.85%</td>
+<td>0.66%</td>
+<td>98.98%</td>
+<td>0.61</td>
+<td>0.85</td>
+<td>11.6 MB</td>
+</tr>
+<tr>
+<td>MLP 256x256x128 [raw, aug]</td>
+<td>99.16</td>
+<td>99.11</td>
+<td>0.85%</td>
+<td>0.22%</td>
+<td>98.59%</td>
+<td>0.06</td>
+<td>0.07</td>
+<td>433 KB</td>
+</tr>
+<tr>
+<td>Random Forest [full]</td>
+<td>99.15</td>
+<td>99.09</td>
+<td>0.66%</td>
+<td>0.15%</td>
+<td>97.52%</td>
+<td>16.36</td>
+<td>31.36</td>
+<td>42.1 MB</td>
+</tr>
+<tr>
+<td>SVM (RBF) [raw]</td>
+<td>99.11</td>
+<td>99.05</td>
+<td>1.16%</td>
+<td>0.35%</td>
+<td>98.59%</td>
+<td>0.33</td>
+<td>0.68</td>
+<td>298 KB</td>
+</tr>
+<tr>
+<td>MLP 128x64 [full, aug]</td>
+<td>99.10</td>
+<td>99.04</td>
+<td>0.99%</td>
+<td>0.24%</td>
+<td>98.50%</td>
+<td>0.40</td>
+<td>0.81</td>
+<td>77 KB</td>
+</tr>
+<tr>
+<td>SVM (RBF) [full]</td>
+<td>99.10</td>
+<td>99.03</td>
+<td>1.05%</td>
+<td>0.53%</td>
+<td>98.49%</td>
+<td>0.61</td>
+<td>0.79</td>
+<td>662 KB</td>
+</tr>
+<tr>
+<td>Random Forest [raw]</td>
+<td>99.01</td>
+<td>98.94</td>
+<td>0.97%</td>
+<td>0.22%</td>
+<td>96.91%</td>
+<td>12.95</td>
+<td>22.48</td>
+<td>59.8 MB</td>
+</tr>
+<tr>
+<td>k-NN [full]</td>
+<td>98.91</td>
+<td>98.83</td>
+<td>1.45%</td>
+<td>0.74%</td>
+<td>98.27%</td>
+<td>8.14</td>
+<td>11.25</td>
+<td>13.6 MB</td>
+</tr>
+<tr>
+<td>Logistic Regression [full]</td>
+<td>98.88</td>
+<td>98.80</td>
+<td>1.40%</td>
+<td>0.31%</td>
+<td>98.02%</td>
+<td>0.57</td>
+<td>1.35</td>
+<td>5 KB</td>
+</tr>
+<tr>
+<td>k-NN [raw]</td>
+<td>98.82</td>
+<td>98.72</td>
+<td>1.80%</td>
+<td>0.83%</td>
+<td>98.38%</td>
+<td>4.55</td>
+<td>16.74</td>
+<td>7.1 MB</td>
+</tr>
+<tr>
+<td>Logistic Regression [raw]</td>
+<td>98.23</td>
+<td>98.06</td>
+<td>3.05%</td>
+<td>0.94%</td>
+<td>97.21%</td>
+<td>0.24</td>
+<td>0.58</td>
+<td>3 KB</td>
+</tr>
+<tr>
+<td>Rules</td>
+<td>93.90</td>
+<td>93.12</td>
+<td>16.97%</td>
+<td>16.97%</td>
+<td>98.60%</td>
+<td>0.16</td>
+<td>0.18</td>
+<td>0 KB</td>
+</tr>
+</tbody>
+</table>
+<p><img alt="models" src="figures/models_f1_ftr.png" /></p>
+<p>Every learned model beats the rules by a wide margin: macro-F1 98.2-99.3% against 93.9%, and FTR 0.66-3.05% against 17.0%. The rules fail mainly on <code>other</code>: look-alike poses (two fingers together, three fingers, pointing) satisfy the finger state table. Engineered features help the weaker models most (k-NN, logistic regression) and matter little for trees and SVM, which learn the interactions themselves.</p>
+<p><img alt="confusion" src="figures/confusion.png" /></p>
+<p><img alt="speed" src="figures/speed_accuracy.png" /></p>
+<h3>5.2 Model selection</h3>
+<p>The rule was fixed before reading the test numbers: p95 latency &lt;= 5 ms and size &lt;= 10 MB (MediaPipe already needs 16 ms per frame), then the highest macro-F1 minus FTR. Random Forest and k-NN fail the budget. <strong>Selected: LightGBM [full]</strong> (F1 99.26%, FTR 0.70%, p95 2.1 ms, 6.5 MB). The runner-up is MLP 256x256x128 [raw, aug] (score 0.9832 vs 0.9856).</p>
+<p><img alt="threshold" src="figures/threshold.png" /></p>
+<p>The app's confidence threshold of 0.8 moves the operating point to fewer false triggers at a small cost in per-frame recall; the FSM hold requirement then removes almost all remaining single-frame errors.</p>
+<h3>5.3 Pixels vs landmarks on the same images</h3>
+<p>A subject-disjoint image subset was downloaded (train 2 000, val 500, test 1 500 hands, balanced). Only the needed JPEGs were fetched from the 40 GB class archives with HTTP range requests.</p>
+<table>
+<thead>
+<tr>
+<th>Model</th>
+<th>macro-F1</th>
+<th>Accuracy</th>
+<th>FTR</th>
+<th>Latency ms</th>
+<th>Size</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>LightGBM [full]</td>
+<td>42k train</td>
+<td>99.20</td>
+<td>99.20</td>
+<td>1.00%</td>
+<td>1.01</td>
+</tr>
+<tr>
+<td>k-NN [full]</td>
+<td>42k train</td>
+<td>99.00</td>
+<td>99.00</td>
+<td>1.33%</td>
+<td>7.37</td>
+</tr>
+<tr>
+<td>MLP 128x64 [full, aug]</td>
+<td>42k train</td>
+<td>99.00</td>
+<td>99.00</td>
+<td>1.00%</td>
+<td>0.66</td>
+</tr>
+<tr>
+<td>SVM (RBF) [full]</td>
+<td>2k train (equal data)</td>
+<td>98.87</td>
+<td>98.87</td>
+<td>1.33%</td>
+<td>0.56</td>
+</tr>
+<tr>
+<td>SVM (RBF) [full]</td>
+<td>42k train</td>
+<td>98.87</td>
+<td>98.87</td>
+<td>1.67%</td>
+<td>0.67</td>
+</tr>
+<tr>
+<td>MLP 256x128 [full, aug]</td>
+<td>2k train (equal data)</td>
+<td>98.80</td>
+<td>98.80</td>
+<td>2.00%</td>
+<td>0.64</td>
+</tr>
+<tr>
+<td>LightGBM [full]</td>
+<td>2k train (equal data)</td>
+<td>98.60</td>
+<td>98.60</td>
+<td>2.67%</td>
+<td>1.24</td>
+</tr>
+<tr>
+<td>Logistic Regression [full]</td>
+<td>42k train</td>
+<td>98.54</td>
+<td>98.53</td>
+<td>1.67%</td>
+<td>0.59</td>
+</tr>
+<tr>
+<td>ResNet-18 (hand crop 128px)</td>
+<td>96.99</td>
+<td>97.00</td>
+<td>9.00%</td>
+<td>33.34</td>
+<td>42.7 MB</td>
+</tr>
+<tr>
+<td>EfficientNet-B0 (hand crop 128px)</td>
+<td>96.85</td>
+<td>96.87</td>
+<td>10.33%</td>
+<td>16.33</td>
+<td>15.6 MB</td>
+</tr>
+<tr>
+<td>MobileNetV3-Small (hand crop 128px)</td>
+<td>94.06</td>
+<td>94.13</td>
+<td>17.67%</td>
+<td>8.01</td>
+<td>5.9 MB</td>
+</tr>
+<tr>
+<td>MLP 128x64 [full, aug]</td>
+<td>end-to-end MediaPipe</td>
+<td>93.84</td>
+<td>93.60</td>
+<td>1.33%</td>
+<td>0.52</td>
+</tr>
+<tr>
+<td>LightGBM [full]</td>
+<td>end-to-end MediaPipe</td>
+<td>93.78</td>
+<td>93.53</td>
+<td>1.33%</td>
+<td>0.82</td>
+</tr>
+<tr>
+<td>k-NN [full]</td>
+<td>end-to-end MediaPipe</td>
+<td>93.75</td>
+<td>93.53</td>
+<td>1.67%</td>
+<td>7.89</td>
+</tr>
+<tr>
+<td>Logistic Regression [full]</td>
+<td>end-to-end MediaPipe</td>
+<td>93.53</td>
+<td>93.27</td>
+<td>1.00%</td>
+<td>0.62</td>
+</tr>
+<tr>
+<td>SVM (RBF) [full]</td>
+<td>end-to-end MediaPipe</td>
+<td>93.17</td>
+<td>92.93</td>
+<td>2.00%</td>
+<td>0.65</td>
+</tr>
+<tr>
+<td>Skin colour + contours (no AI)</td>
+<td>20.44</td>
+<td>24.00</td>
+<td>39.00%</td>
+<td>0.68</td>
+<td>0 KB</td>
+</tr>
+</tbody>
+</table>
+<p><img alt="image" src="figures/image_benchmark.png" /></p>
+<p>The colour/contour baseline from the concept reaches only 20.4% macro-F1: skin thresholds catch faces, arms and warm backgrounds, and finger counting cannot separate <code>one</code>, <code>peace</code> and <code>rock</code> reliably. The concept expected 65-70%; on varied real photos it is far lower. The best CNN (ResNet-18) reaches 97.0% with 2 000 training crops, needs 33 ms per crop and 43 MB. With the <em>same</em> 2 000 training hands a landmark model already gets 98.9%: MediaPipe removes background, lighting and skin tone before classification, which is why landmarks need far less data. End-to-end, with our own MediaPipe on the full 720p frame and missed detections counted as errors, MLP 128x64 [full, aug] scores 93.8% (hand found in 93.5% of frames). Missed hands are the dominant error source; they cost a slower trigger, never a wrong command.</p>
+<p><img alt="cnn" src="figures/cnn_curves.png" /></p>
+<h3>5.4 Ablations and learning curve</h3>
+<table>
+<thead>
+<tr>
+<th>model</th>
+<th>variant</th>
+<th>macro_f1</th>
+<th>ftr</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>MLP 256x128 [full, aug]</td>
+<td>no augmentation</td>
+<td>99.23</td>
+<td>0.90%</td>
+</tr>
+<tr>
+<td>MLP 256x128 [full, aug]</td>
+<td>no aspect fix, no chirality</td>
+<td>99.06</td>
+<td>1.12%</td>
+</tr>
+<tr>
+<td>LightGBM [full]</td>
+<td>no aspect fix, no chirality</td>
+<td>99.14</td>
+<td>0.92%</td>
+</tr>
+<tr>
+<td>MLP 256x128 [full, aug]</td>
+<td>no chirality canon</td>
+<td>99.01</td>
+<td>1.03%</td>
+</tr>
+<tr>
+<td>LightGBM [full]</td>
+<td>no chirality canon</td>
+<td>99.25</td>
+<td>0.66%</td>
+</tr>
+<tr>
+<td>MLP 256x128 [full, aug]</td>
+<td>no aspect fix</td>
+<td>99.13</td>
+<td>0.70%</td>
+</tr>
+<tr>
+<td>LightGBM [full]</td>
+<td>no aspect fix</td>
+<td>99.20</td>
+<td>0.83%</td>
+</tr>
+<tr>
+<td>LightGBM [full]</td>
+<td>full pipeline</td>
+<td>99.26</td>
+<td>0.70%</td>
+</tr>
+<tr>
+<td>MLP 256x128 [full, aug]</td>
+<td>full pipeline</td>
+<td>99.16</td>
+<td>0.72%</td>
+</tr>
+</tbody>
+</table>
+<p><img alt="ablation" src="figures/ablation.png" /></p>
+<p>Removing <strong>both</strong> aspect correction and chirality canonicalisation raises the false-trigger rate for both models (MLP 256x128 [full, aug] 0.72% -&gt; 1.12%; LightGBM [full] 0.70% -&gt; 0.92%). Removing only one of them gives mixed changes of about +-0.15 pp, close to the statistical noise of the metric (standard error ~0.11 pp with 5,440 negative test hands), so the two steps are partly redundant: with 42 k training hands the models can learn around one distortion but not both. Augmentation lowers the MLP's FTR. We keep all steps; they cost nothing at inference.</p>
+<p><img alt="lc" src="figures/learning_curve.png" /></p>
+<p>LightGBM reaches 98.7% F1 with 1,272 hands and 99.26% with 42,400; FTR keeps falling with more data, which justifies using the large public dataset rather than only self-recorded samples.</p>
+<h2>6. From predictions to keystrokes: the trigger FSM</h2>
+<p>States: IDLE -&gt; ARMING -&gt; (fire) -&gt; COOLDOWN -&gt; LOCKED -&gt; IDLE. A frame counts only if the top class is a command with probability &gt;= 0.8. A command fires after it has been held for 0.5 s (Next/Previous) or 0.8 s (Start/End, the concept's value), with &gt;= 80% agreeing frames in the window; gaps under 0.2 s are bridged. After firing: 1.0 s global cooldown, and the same gesture must be released before it can fire again, so holding a finger up never skips several slides.</p>
+<p><strong>Bug found in live testing.</strong> The first version measured the hold time only inside the sliding window, so it could never reach the threshold except when a frame happened to land on the window edge; at ~19 FPS a perfectly recognised V sign needed 2-3 s. Per-frame logs from the webcam showed confidence 1.00 throughout, which isolated the problem to the FSM. After the fix, replaying the same recording fires after 0.50-0.57 s; a regression test checks timing at random 15-25 FPS for all four commands.</p>
+<h2>7. Live evaluation</h2>
+<p>Protocol (concept target: &gt; 90% over 30 triggers per gesture): the app requested 120 commands in random order; a trial is correct if the requested command fires within 4 s. Then 3.0 min of natural talking with gestures but no commands measured false triggers. Laptop webcam, indoor light.</p>
+<table>
+<thead>
+<tr>
+<th>Gesture</th>
+<th>Correct</th>
+<th>Wrong command</th>
+<th>Missed</th>
+<th>Accuracy</th>
+<th>Prompt to command*</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>one (Next)</td>
+<td>29/30</td>
+<td>1</td>
+<td>0</td>
+<td>96.7%</td>
+<td>2.21 s</td>
+</tr>
+<tr>
+<td>peace (Previous)</td>
+<td>29/30</td>
+<td>0</td>
+<td>1</td>
+<td>96.7%</td>
+<td>2.10 s</td>
+</tr>
+<tr>
+<td>ok (Start)</td>
+<td>26/30</td>
+<td>1</td>
+<td>3</td>
+<td>86.7%</td>
+<td>2.53 s</td>
+</tr>
+<tr>
+<td>rock (End)</td>
+<td>28/30</td>
+<td>0</td>
+<td>2</td>
+<td>93.3%</td>
+<td>2.71 s</td>
+</tr>
+</tbody>
+</table>
+<p>* includes reading the prompt and raising the hand; the FSM itself adds the 0.5 / 0.8 s hold.</p>
+<p><strong>Overall: 93.3%</strong> (meets the 90% target; per gesture, ok (Start) stays below 90%). False triggers during talking: <strong>1</strong> in 3.0 min.</p>
+<p>The weakest gesture was <strong>ok (Start)</strong> (86.7%, 3 missed, 1 wrong): the thumb-index ring is often partly hidden from a frontal webcam, so it falls back to <code>other</code> and the trial times out. Most errors were misses (no command) rather than wrong commands, which is the intended failure mode of the FSM.</p>
+<p><img alt="live" src="figures/live_test.png" /></p>
+<h2>8. Application</h2>
+<ul>
+<li><strong>Start:</strong> double-click <code>run.bat</code> (first start creates the Python environment and installs dependencies). Click into PowerPoint / Google Slides / a PDF viewer so it has focus, then use gestures.</li>
+<li><strong>Preview window:</strong> skeleton, class probabilities, FSM state and hold progress bar; always on top, can be minimised.</li>
+<li><strong>Controls:</strong> <code>P</code> pause in the preview, <code>Ctrl+Alt+P</code> global pause, <code>Q</code> quit. <code>run.bat dry</code> shows commands without sending keys. Every fired command is logged to <code>reports/live_log.csv</code>.</li>
+<li><strong>Configuration:</strong> <code>config.yaml</code> maps gestures to keys (e.g. Ctrl+F5 for Google Slides) and sets the FSM thresholds.</li>
+<li><strong>Personalisation:</strong> <code>run.bat collect</code> records own samples; <code>scripts/07_finetune_own_data.py</code> evaluates and fine-tunes on them.</li>
+<li><strong>Quality:</strong> 34 automated tests (normalisation invariances, rules, FSM timing and debouncing, key sending, an end-to-end scripted presentation through the full pipeline, model save/load and NumPy-vs-PyTorch equivalence).</li>
+</ul>
+<h2>9. Limitations and future work</h2>
+<ul>
+<li>HaGRID landmarks are 2-D; depth (z) from the live detector is discarded to match the training data.</li>
+<li>Live evaluation covers one presenter and one webcam; more people, lighting conditions and distances are needed.</li>
+<li>Only static gestures; swipes would need a sequence model (e.g. GRU on landmark windows).</li>
+<li>Missed detections at large distances (small hands in a 720p frame) are the main residual error; a higher input resolution or a cropped region of interest would help.</li>
+</ul>
+<h2>10. Conclusion</h2>
+<p>Learning on hand landmarks is the right trade-off for this task. It is 24x safer than hand-written rules, far more accurate than the colour-based baseline, as accurate as image CNNs with a fraction of the data and compute, and fast enough to add almost nothing to MediaPipe's per-frame cost. Combined with a carefully tested trigger FSM it gives a practical, hardware-free presentation remote.</p>
+<h2>References</h2>
+<ol>
+<li>Kapitanov A. et al. <em>HaGRID - HAnd Gesture Recognition Image Dataset.</em> WACV 2024.</li>
+<li>Nuzhdin A. et al. <em>HaGRIDv2: 1M Images for Static and Dynamic Hand Gesture Recognition.</em> arXiv:2412.01508, 2024.</li>
+<li>Zhang F. et al. <em>MediaPipe Hands: On-device Real-time Hand Tracking.</em> arXiv:2006.10214, 2020.</li>
+<li>Ke G. et al. <em>LightGBM: A Highly Efficient Gradient Boosting Decision Tree.</em> NeurIPS 2017.</li>
+<li>Howard A. et al. <em>Searching for MobileNetV3.</em> ICCV 2019.</li>
+<li>Chai D., Ngan K. <em>Face segmentation using skin-color map in videophone applications.</em> IEEE TCSVT, 1999.</li>
+</ol>
+<h2>Appendix: reproducing the results</h2>
+<pre><code>run.bat research   # dataset, verification, all models, image experiments, selection, report
+run.bat test
+run.bat livetest
+run.bat report
+</code></pre>
+<p>Raw results: <code>reports/results/**/*.json</code>; tuning logs: <code>reports/results/tuning.json</code>.</p></body></html>

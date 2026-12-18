@@ -1,0 +1,36 @@
+{
+  "hands_with_landmarks": 1308352,
+  "images": 1024977,
+  "users": 64155,
+  "hagrid_gestures": 34,
+  "user_overlap": {
+    "train&val": 0,
+    "train&test": 2,
+    "val&test": 0
+  },
+  "sampled_hands": 64080,
+  "image_size_resolved": 1.0,
+  "sampled_by_split_class": {
+    "test": {
+      "ok": 2500,
+      "one": 2500,
+      "other": 5440,
+      "peace": 2500,
+      "rock": 2500
+    },
+    "train": {
+      "ok": 7000,
+      "one": 7000,
+      "other": 14400,
+      "peace": 7000,
+      "rock": 7000
+    },
+    "val": {
+      "ok": 1000,
+      "one": 1000,
+      "other": 2240,
+      "peace": 1000,
+      "rock": 1000
+    }
+  }
+}

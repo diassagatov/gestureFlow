@@ -1,0 +1,13 @@
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+
+# Intermediate models: large and reproducible with `run.bat research`
+models/landmark/
+models/image/
+
+# Local logs and Office temp files
+reports/live_log.csv
+~$*

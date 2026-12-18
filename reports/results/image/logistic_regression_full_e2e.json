@@ -1,0 +1,88 @@
+{
+  "model": "Logistic Regression [full] | end-to-end MediaPipe",
+  "family": "classic",
+  "n": 1500,
+  "accuracy": 0.9326666666666666,
+  "macro_f1": 0.9352681922057353,
+  "ftr": 0.01,
+  "command_recall": 0.9183333333333333,
+  "ftr_at_thr": 0.01,
+  "recall_at_thr": 0.8975,
+  "threshold": 0.8,
+  "latency_ms_median": 0.6187499966472387,
+  "latency_ms_p95": 1.3053899689111865,
+  "size_kb": 4.861328125,
+  "per_class": {
+    "one": {
+      "precision": 0.974910394265233,
+      "recall": 0.9066666666666666,
+      "f1": 0.9395509499136442,
+      "support": 300
+    },
+    "peace": {
+      "precision": 0.9963503649635036,
+      "recall": 0.91,
+      "f1": 0.9512195121951219,
+      "support": 300
+    },
+    "ok": {
+      "precision": 1.0,
+      "recall": 0.96,
+      "f1": 0.9795918367346939,
+      "support": 300
+    },
+    "rock": {
+      "precision": 0.9962962962962963,
+      "recall": 0.8966666666666666,
+      "f1": 0.9438596491228071,
+      "support": 300
+    },
+    "other": {
+      "precision": 0.7634961439588689,
+      "recall": 0.99,
+      "f1": 0.8621190130624092,
+      "support": 300
+    }
+  },
+  "confusion": [
+    [
+      272,
+      0,
+      0,
+      1,
+      27
+    ],
+    [
+      2,
+      273,
+      0,
+      0,
+      25
+    ],
+    [
+      0,
+      0,
+      288,
+      0,
+      12
+    ],
+    [
+      3,
+      0,
+      0,
+      269,
+      28
+    ],
+    [
+      2,
+      1,
+      0,
+      0,
+      297
+    ]
+  ],
+  "extra": {
+    "setting": "end-to-end",
+    "detection_rate": 0.9353333333333333
+  }
+}
