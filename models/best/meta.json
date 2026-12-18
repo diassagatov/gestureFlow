@@ -7,6 +7,9 @@
   "latency_ms_median": 0.9340499818790704,
   "latency_ms_p95": 2.075259960838594,
   "size_kb": 6657.6748046875,
+  "format": "lightgbm",
+  "file": "model.txt",
+  "features": "full",
   "selection_rule": "p95 latency <= 5 ms, size <= 10 MB, max(macro_F1 - FTR)",
   "candidates": [
     [
@@ -36,10 +39,6 @@
     [
       "Logistic Regression [raw]",
       0.9518
-    ],
-    [
-      "MLP 256x128 [raw, aug]",
-      -0.7827
     ]
   ]
 }

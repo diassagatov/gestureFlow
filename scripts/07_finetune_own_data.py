@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import copy
 import json
-import shutil
+import re
 
 import numpy as np
 
@@ -33,7 +33,11 @@ def main():
     Xte, yte = normalize_landmarks(np.stack(te.pixels.to_numpy())), encode(te.label)
     print(f"own train {len(ytr)} ({len(sessions) - 1} sessions), own test {len(yte)} ({test_s})")
 
-    base = load_model(MODELS / "best" / "model.pkl")
+    meta = json.loads((MODELS / "best" / "meta.json").read_text(encoding="utf-8"))
+    src = MODELS / "landmark" / f"{re.sub(r'[^a-z0-9]+', '_', meta['model'].lower()).strip('_')}.pkl"
+    if not src.exists():
+        raise SystemExit(f"{src} not found: run the research pipeline first (run.bat research).")
+    base = load_model(src)
     out = REPORTS / "results" / "own"
     r0 = evaluate(base, Xte, yte, f"{base.name} | HaGRID only", base.family)
     save_result(r0, out / "hagrid_only.json")
@@ -50,10 +54,12 @@ def main():
     for r in (r0, r1):
         print(f"{r.model:<50} F1={r.macro_f1:.4f} FTR={r.ftr:.4f}")
     if r1.macro_f1 - r1.ftr > r0.macro_f1 - r0.ftr:
-        tuned.save(MODELS / "best" / "model.pkl")
-        meta = json.loads((MODELS / "best" / "meta.json").read_text())
+        from gestureflow.models.portable import export_portable
+        for old in ("model.txt", "model.npz"):
+            (MODELS / "best" / old).unlink(missing_ok=True)
+        meta.update(export_portable(tuned, MODELS / "best"))
         meta["fine_tuned_on_own_data"] = True
-        (MODELS / "best" / "meta.json").write_text(json.dumps(meta, indent=2))
+        (MODELS / "best" / "meta.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
         print("fine-tuned model installed in models/best")
 
 

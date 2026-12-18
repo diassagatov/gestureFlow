@@ -27,8 +27,12 @@ class FrameResult:
 
 
 def load_best(folder: Path) -> tuple[GestureModel, dict]:
+    """Load the app model. Prefers the portable format (works with any library version)."""
     folder = Path(folder)
-    meta = json.loads((folder / "meta.json").read_text()) if (folder / "meta.json").exists() else {}
+    meta = json.loads((folder / "meta.json").read_text(encoding="utf-8")) if (folder / "meta.json").exists() else {}
+    if meta.get("format"):
+        from .models.portable import load_portable
+        return load_portable(folder)
     return load_model(folder / "model.pkl"), meta
 
 
