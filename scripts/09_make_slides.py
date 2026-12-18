@@ -414,4 +414,33 @@ def build(D, abl):
     s = d.slide(dark=True)
     d.text(s, 64, 260, 1100, 80, "Thank you!", 54, LIGHT)
     d.text(s, 64, 350, 1100, 40, "Live demo: run.bat", 20, RGBColor(0x94, 0xA3, 0xB8))
+    apply_speaker_notes(d.prs, REPORTS / "speaker_script.md")
     d.save(REPORTS / "GestureFlow_final.pptx")
+
+
+def apply_speaker_notes(prs, script_path):
+    """Put the 'Say:' text of each '## Slide N' section of the speaker script into the slide notes."""
+    import re
+
+    if not script_path.exists():
+        return
+    notes, cur, in_say = {}, None, False
+    for line in script_path.read_text(encoding="utf-8").splitlines():
+        m = re.match(r"^## Slide (\d+)", line)
+        if m:
+            cur, in_say = int(m.group(1)), False
+            notes[cur] = []
+            continue
+        if line.startswith("# "):
+            cur = None
+        if cur is None:
+            continue
+        if line.startswith("**Say:**"):
+            in_say = True
+        elif line.startswith("**"):
+            in_say = False
+        elif in_say and line.startswith("> "):
+            notes[cur].append(line[2:])
+    for i, slide in enumerate(prs.slides, start=1):
+        if notes.get(i):
+            slide.notes_slide.notes_text_frame.text = "\n\n".join(notes[i])

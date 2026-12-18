@@ -573,8 +573,19 @@ def export_pdf(md_text: str, out_pdf: Path):
     css = ("body{font-family:Calibri,Arial;font-size:11pt;color:#0f172a;max-width:900px}"
            "h1{font-size:22pt;color:#0f172a}h2{font-size:16pt;color:#1e3a8a;border-bottom:1px solid #cbd5e1}"
            "h3{font-size:13pt;color:#1e40af}table{border-collapse:collapse;font-size:9pt}"
-           "td,th{border:1px solid #cbd5e1;padding:3px 6px}th{background:#eff6ff}img{width:16cm}"
+           "td,th{border:1px solid #cbd5e1;padding:3px 6px}th{background:#eff6ff}"
            "code{font-family:Consolas;font-size:9pt}")
+    # Word ignores CSS sizes on <img>; give every figure explicit pixel width/height that fits
+    # an A4 page (text width ~16 cm = 600 px at 96 dpi) and never exceeds ~60% of page height.
+    from PIL import Image
+
+    def _sized(m):
+        src = m.group(1)
+        w, h = Image.open(REPORTS / src).size
+        scale = min(600 / w, 560 / h)
+        return f'<img src="{src}" width="{int(w * scale)}" height="{int(h * scale)}"'
+
+    html = re.sub(r'<img[^>]*?src="([^"]+)"', _sized, html)
     html_path = REPORTS / "report.html"
     html_path.write_text(f"<html><head><meta charset='utf-8'><style>{css}</style></head><body>{html}</body></html>", encoding="utf-8")
     try:
