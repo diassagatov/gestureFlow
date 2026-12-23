@@ -21,6 +21,7 @@ from .config import CLASSES, load_config
 from .keys import KeySender, parse_commands
 from .landmarks import draw_hand
 from .pipeline import GesturePipeline, load_best
+from .swipe import SwipeConfig
 from .trigger import State, TriggerConfig
 
 WIN = "GestureFlow"
@@ -29,7 +30,7 @@ COLORS = {State.IDLE: (180, 180, 180), State.ARMING: (0, 200, 255),
           State.COOLDOWN: (0, 220, 0), State.LOCKED: (200, 120, 0)}
 
 
-def draw_overlay(frame, res, commands, paused, fps, last_fired, model_name):
+def draw_overlay(frame, res, commands, paused, fps, last_fired, model_name, swipe_threshold=0.18):
     h, w = frame.shape[:2]
     cv2.rectangle(frame, (0, 0), (w, 92), (25, 25, 25), -1)
     st = res.status
@@ -42,6 +43,15 @@ def draw_overlay(frame, res, commands, paused, fps, last_fired, model_name):
         text = f"{EMOJI.get(res.label, res.label)}  {res.confidence:.0%}"
     cv2.putText(frame, text, (12, 34), cv2.FONT_HERSHEY_SIMPLEX, 0.9, color, 2, cv2.LINE_AA)
     cv2.putText(frame, f"{st.state.value}", (12, 72), cv2.FONT_HERSHEY_SIMPLEX, 0.7, color, 2, cv2.LINE_AA)
+    sw = res.swipe
+    if sw is not None and sw.tracking and not paused and st.state != State.ARMING:
+        # open palm seen: show how far it has travelled towards the swipe threshold
+        x0, x1, ym = 160, w - 220, 67
+        mid = (x0 + x1) // 2
+        cv2.line(frame, (x0, ym), (x1, ym), (70, 70, 70), 6)
+        end = int(mid + np.clip(sw.dx / max(swipe_threshold, 1e-6), -1, 1) * (x1 - x0) / 2)
+        cv2.line(frame, (mid, ym), (end, ym), (255, 200, 0), 6)
+        cv2.putText(frame, "palm: swipe", (mid - 45, 52), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (255, 200, 0), 1, cv2.LINE_AA)
     if st.state == State.ARMING and st.candidate in commands:
         x0, x1 = 160, w - 220
         cv2.rectangle(frame, (x0, 58), (x1, 76), (70, 70, 70), -1)
@@ -55,6 +65,10 @@ def draw_overlay(frame, res, commands, paused, fps, last_fired, model_name):
                 0.55, (200, 200, 200), 1, cv2.LINE_AA)
     # legend
     y = h - 12
+    if res.swipe is not None:
+        cv2.putText(frame, "   palm <- / ->  swipe Next / Previous", (12, y), cv2.FONT_HERSHEY_SIMPLEX, 0.5,
+                    (255, 200, 0), 1, cv2.LINE_AA)
+        y -= 20
     for g, cmd in reversed(list(commands.items())):
         cv2.putText(frame, f"{EMOJI[g]:>8} -> {cmd.name}", (12, y), cv2.FONT_HERSHEY_SIMPLEX, 0.5,
                     (255, 255, 255), 1, cv2.LINE_AA)
@@ -87,7 +101,9 @@ def main(argv=None):
     model_name = meta.get("model", getattr(model, "name", "model"))
     commands = parse_commands(cfg.commands)
     sender = KeySender(dry_run=args.dry_run)
-    pipe = GesturePipeline(model, TriggerConfig.from_dict(cfg.trigger))
+    swipe_cfg = SwipeConfig.from_dict(cfg.swipe)
+    pipe = GesturePipeline(model, TriggerConfig.from_dict(cfg.trigger), swipe_cfg=swipe_cfg,
+                           mirrored=cfg.app.get("mirror_preview", True))
     preview = cfg.app.get("preview", True) and not args.no_preview
 
     cam_idx = cfg.camera.get("index", 0) if args.camera is None else args.camera
@@ -101,7 +117,7 @@ def main(argv=None):
 
     def toggle():
         state["paused"] = not state["paused"]
-        pipe.trigger.reset()
+        pipe.reset()
         print("paused" if state["paused"] else "resumed")
 
     hotkeys = None
@@ -124,6 +140,11 @@ def main(argv=None):
           f"Preview keys: P pause, Q quit. Global: Ctrl+Alt+P pause.")
     for g, c in commands.items():
         print(f"  {g:>6} -> {c.name} ({'+'.join((*c.modifiers, c.key))})")
+    if swipe_cfg.enabled:
+        for d in ("left", "right"):
+            g = getattr(swipe_cfg, d)
+            if g in commands:
+                print(f"  open palm swipe {d:<5} -> {commands[g].name}")
 
     if preview:
         cv2.namedWindow(WIN, cv2.WINDOW_NORMAL)
@@ -150,21 +171,28 @@ def main(argv=None):
                 probs = res.proba if res.proba is not None else np.full(len(CLASSES), np.nan)
                 frame_log.writerow([f"{now - t_start:.3f}", res.label, f"{res.confidence:.3f}", res.status.state.value,
                                     *[f"{p:.3f}" for p in probs], *[f"{v:.4f}" for v in feats]])
-            if res.status.fired and not state["paused"] and res.status.fired in commands:
-                cmd = commands[res.status.fired]
+            fired = None  # (command, source label for the log, confidence)
+            if res.status.fired in commands:
+                fired = (commands[res.status.fired], res.status.fired, f"{res.confidence:.3f}")
+            elif res.swipe is not None and res.swipe.fired and res.swipe.command in commands:
+                fired = (commands[res.swipe.command], f"swipe_{res.swipe.fired}", f"dx={res.swipe.dx:+.2f}")
+            if fired and not state["paused"]:
+                cmd, source, conf = fired
                 sender.send(cmd)
-                last_fired = (cmd.name, time.time())
-                log.writerow([datetime.now().isoformat(timespec="milliseconds"), cmd.gesture, cmd.name,
-                              cmd.key, f"{res.confidence:.3f}", args.dry_run])
+                label = cmd.name + (" (swipe)" if source.startswith("swipe") else "")
+                last_fired = (label, time.time())
+                log.writerow([datetime.now().isoformat(timespec="milliseconds"), source, cmd.name,
+                              cmd.key, conf, args.dry_run])
                 log_f.flush()
-                print(f"{datetime.now():%H:%M:%S}  {cmd.name}")
+                print(f"{datetime.now():%H:%M:%S}  {label}")
             dt = now - last
             last = now
             fps = 0.9 * fps + 0.1 * (1 / dt) if dt > 0 else fps
             if preview:
                 if res.hand is not None:
                     draw_hand(frame, res.hand.pixels)
-                draw_overlay(frame, res, commands, state["paused"], fps, last_fired, model_name)
+                draw_overlay(frame, res, commands, state["paused"], fps, last_fired, model_name,
+                             swipe_cfg.min_distance)
                 cv2.imshow(WIN, frame)
                 k = cv2.waitKey(1) & 0xFF
                 if k == ord("q"):  # not Esc: the app itself sends Esc for "End presentation"

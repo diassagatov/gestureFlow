@@ -25,6 +25,16 @@ trigger:
   cooldown_seconds: 1.0     # no command at all during this time after a trigger
   require_release: true     # the hand must leave the gesture before it can fire again
 
+# Add-on: swipe an OPEN PALM left/right to change slides (docs/swipe_gestures.md)
+swipe:
+  enabled: true
+  min_distance: 0.18        # palm must travel 18% of the frame width ...
+  max_duration: 0.6         # ... within 0.6 s
+  max_vertical_ratio: 0.6   # mostly horizontal: |dy| <= 0.6 * |dx|
+  cooldown_seconds: 1.0     # ignores the hand moving back
+  left: one                 # palm to your left  -> same command as 'one'   (Next)
+  right: peace              # palm to your right -> same command as 'peace' (Previous)
+
 camera:
   index: 0
   width: 1280

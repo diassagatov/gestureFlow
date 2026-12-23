@@ -44,6 +44,10 @@ class Config:
         return self.raw["trigger"]
 
     @property
+    def swipe(self) -> dict[str, Any]:
+        return self.raw.get("swipe") or {"enabled": False}
+
+    @property
     def camera(self) -> dict[str, Any]:
         return self.raw["camera"]
 

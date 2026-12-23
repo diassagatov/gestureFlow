@@ -68,6 +68,11 @@ class GestureTrigger:
     def reset(self) -> None:
         self.__post_init__()
 
+    def block(self, t: float) -> None:
+        """Another input (e.g. a swipe) fired at time ``t``: start the cooldown, forget the hold."""
+        self._last_fire_t = t
+        self._hist.clear()
+
     def hold_for(self, gesture: str) -> float:
         return self.cfg.hold_seconds_long if gesture in self.cfg.long_hold_gestures else self.cfg.hold_seconds
 

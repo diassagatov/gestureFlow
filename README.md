@@ -17,6 +17,9 @@ Touchless presentation control from a webcam. Four gestures, CPU only, Windows.
 
 Pause: `Ctrl+Alt+P` (global) or `P` in the preview window. Quit: `Q` in the preview window.
 
+**Add-on: open-palm swipes.** Move an open palm ✋ quickly to the left for Next or to the right for Previous.
+How it works and how to tune it: [docs/swipe_gestures.md](docs/swipe_gestures.md).
+
 | Command | What it does |
 |---|---|
 | `run.bat` | live control |
