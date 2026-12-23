@@ -410,7 +410,57 @@ def build(D, abl):
             "Region-of-interest crop to keep small, distant hands detectable.",
             "Personal fine-tuning from a 2-minute recording in the app."], body_size=13)
 
-    # 16 - thanks
+    # 16 - add-on: open-palm swipes
+    from gestureflow.swipe import SwipeConfig
+    sc = SwipeConfig.from_dict(CFG.swipe)
+    s = d.slide()
+    d.title(s, "Add-on: Open-Palm Swipes", "Extra feature")
+    d.rect(s, 64, 146, 1152, 112)
+    flow = [("MediaPipe", "same 21 landmarks"), ("Open palm?", "4 fingers straight"),
+            ("Track palm centre", f"last {sc.max_duration:g} s"), ("Swipe?", f"\u2265 {sc.min_distance * 100:.0f}% of width, horizontal"),
+            ("Next / Previous", "\u2190 / \u2192 key")]
+    for i, (a, b) in enumerate(flow):
+        cx = 64 + 115 + i * 230
+        d.circle(s, cx - 18, 160, 36, str(i + 1), GREEN if i == 4 else BLUE)
+        d.text(s, cx - 110, 204, 220, 22, a, 13, NAVY, bold=True, align=PP_ALIGN.CENTER)
+        d.text(s, cx - 110, 226, 220, 20, b, 10, MUTED, align=PP_ALIGN.CENTER)
+        if i < 4:
+            d.text(s, cx + 95, 166, 40, 30, "\u2192", 18, RGBColor(0x94, 0xA3, 0xB8), align=PP_ALIGN.CENTER)
+    d.card(s, 64, 276, 520, 370, "RULES", "\u270B to the left = Next, to the right = Previous",
+           [f"Open palm: index, middle, ring, little finger straight (> {sc.palm_straight_deg:g}\u00b0); thumb ignored. "
+            "No new model: reuses the finger geometry of the rule baseline.",
+            f"Fires when the palm centre moves \u2265 {sc.min_distance * 100:.0f}% of the frame width within {sc.max_duration:g} s, "
+            f"with vertical move \u2264 {sc.max_vertical_ratio:g} \u00d7 horizontal.",
+            f"Palm lost > {sc.max_gap:g} s \u2192 track restarts. After a swipe: {sc.cooldown_seconds:g} s cooldown (ignores the hand moving back).",
+            "Swipes and static gestures block each other for 1 s: one movement never changes two slides.",
+            "Check on HaGRID test: palm / stop / four = 100% open palm; one / peace / rock = 0%, ok = 1%. 22 automated tests."],
+           (GREEN_BG, GREEN_TX), body_size=12)
+    d.rect(s, 604, 276, 612, 370, fill=NAVY, line=None, radius=0.04)
+    d.text(s, 628, 292, 560, 20, "pipeline.py \u2014 GesturePipeline.process()  (simplified)", 10, RGBColor(0x93, 0xC5, 0xFD), bold=True)
+    code = [
+        ("status = self.trigger.update(label, conf, t)", "# FSM"),
+        ("", ""),
+        ("if self.swipe is not None:", "# add-on (config)"),
+        ("    if status.fired:", ""),
+        ("        self.swipe.block(t)", "# no swipe after cmd"),
+        ("    center = None", ""),
+        ("    if hand and is_open_palm(hand.pixels):", ""),
+        ("        center = palm_center(hand.pixels, width)", ""),
+        ("    swipe = self.swipe.update(center, t)", ""),
+        ("    if swipe.fired:", "# 'left' / 'right'"),
+        ("        self.trigger.block(t)", "# no gesture after swipe"),
+        ("", ""),
+        ("return FrameResult(..., status, ..., swipe)", ""),
+    ]
+    for i, (line, comment) in enumerate(code):
+        y = 324 + i * 22
+        d.text(s, 628, y, 560, 20, line or " ", 10.5, RGBColor(0xE2, 0xE8, 0xF0), font="Consolas")
+        if comment:
+            d.text(s, 1010, y, 200, 20, comment, 10.5, RGBColor(0x6E, 0xE7, 0xB7), font="Consolas")
+    d.text(s, 628, 614, 560, 20, "app.py sends the key of commands[swipe.command] and logs it as swipe_left / swipe_right",
+           9.5, RGBColor(0x94, 0xA3, 0xB8))
+
+    # 17 - thanks
     s = d.slide(dark=True)
     d.text(s, 64, 260, 1100, 80, "Thank you!", 54, LIGHT)
     d.text(s, 64, 350, 1100, 40, "Live demo: run.bat", 20, RGBColor(0x94, 0xA3, 0xB8))

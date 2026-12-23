@@ -2,7 +2,7 @@
 
 **Author:** Dias Sagatov  
 **Project:** SIS final submission  
-**Date:** 18 December 2026
+**Date:** 23 December 2026
 
 ## Abstract
 
@@ -180,7 +180,7 @@ The weakest gesture was **ok (Start)** (86.7%, 3 missed, 1 wrong): the thumb-ind
 * **Controls:** `P` pause in the preview, `Ctrl+Alt+P` global pause, `Q` quit. `run.bat dry` shows commands without sending keys. Every fired command is logged to `reports/live_log.csv`.
 * **Configuration:** `config.yaml` maps gestures to keys (e.g. Ctrl+F5 for Google Slides) and sets the FSM thresholds.
 * **Personalisation:** `run.bat collect` records own samples; `scripts/07_finetune_own_data.py` evaluates and fine-tunes on them.
-* **Quality:** 34 automated tests (normalisation invariances, rules, FSM timing and debouncing, key sending, an end-to-end scripted presentation through the full pipeline, model save/load and NumPy-vs-PyTorch equivalence).
+* **Quality:** 51 automated tests (normalisation invariances, rules, FSM timing and debouncing, key sending, an end-to-end scripted presentation through the full pipeline, model save/load and NumPy-vs-PyTorch equivalence).
 
 ## 9. Limitations and future work
 

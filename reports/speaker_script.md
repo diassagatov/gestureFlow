@@ -226,7 +226,26 @@
 
 ---
 
-## Slide 16 — Thank you (~5 s)
+## Slide 16 — Add-on: Open-Palm Swipes (~50 s)
+
+**Say:**
+> As an extra feature I added swipes. Show an open palm and move it quickly to the left for Next, or to the right for Previous, like turning a page.
+> No new model was needed. The open-palm check reuses the finger geometry from the rule baseline: the four long fingers must be straight. On the HaGRID test hands this check is true for 100% of open-hand gestures and for 0% of my command gestures, so it never collides with them.
+> A swipe fires when the palm centre moves at least 18% of the frame width within 0.6 seconds, and the movement is mostly horizontal. Slow drifts, a palm held still or raising the hand do not fire.
+> After a swipe there is a one-second cooldown, so the hand moving back is ignored.
+> On the right you see how it is wired into the pipeline. It runs next to the static-gesture state machine, on the same landmarks, and the two block each other: after one command, neither can fire for a second. So one movement never changes two slides. It is covered by 22 automated tests.
+
+**Что это значит:**
+- *Open palm* — четыре длинных пальца прямые (угол в суставе > 140°), большой палец не важен. Это та же функция `finger_states`, что в бейзлайне на правилах, отдельную модель не обучали.
+- *Palm centre* — среднее запястья и четырёх костяшек: эти точки не дёргаются, когда шевелятся пальцы. Координаты в долях ширины кадра, поэтому порог не зависит от разрешения камеры.
+- *18% ширины за 0,6 с* — быстрое широкое движение. Медленный дрейф руки во время речи не срабатывает.
+- *Код справа*: сначала обычный FSM (`trigger.update`), затем детектор свайпа. `block(t)` — взаимная блокировка: если сработал жест, свайп 1 с не сработает, и наоборот.
+- Честно: свайпы проверены синтетическими тестами и на HaGRID (детектор ладони), но в живом тесте на 120 команд они не участвовали. Если спросят — так и говорите.
+- Направление настраивается в `config.yaml` (`left` / `right`), описание — `docs/swipe_gestures.md`.
+
+---
+
+## Slide 17 — Thank you (~5 s)
 
 **Say:**
 > Thank you. I am happy to take questions.

@@ -1,7 +1,7 @@
 <html><head><meta charset='utf-8'><style>body{font-family:Calibri,Arial;font-size:11pt;color:#0f172a;max-width:900px}h1{font-size:22pt;color:#0f172a}h2{font-size:16pt;color:#1e3a8a;border-bottom:1px solid #cbd5e1}h3{font-size:13pt;color:#1e40af}table{border-collapse:collapse;font-size:9pt}td,th{border:1px solid #cbd5e1;padding:3px 6px}th{background:#eff6ff}code{font-family:Consolas;font-size:9pt}</style></head><body><h1>GestureFlow: Touchless Presentation Control via Real-Time Hand Gesture Recognition</h1>
 <p><strong>Author:</strong> Dias Sagatov<br />
 <strong>Project:</strong> SIS final submission<br />
-<strong>Date:</strong> 18 December 2026</p>
+<strong>Date:</strong> 23 December 2026</p>
 <h2>Abstract</h2>
 <p>GestureFlow lets a presenter control slides from an ordinary webcam with four static hand gestures: one finger (Next), V sign (Previous), OK (Start presentation) and rock sign (End presentation). We compared 17 recognisers, from a non-AI skin-colour baseline and hand-written finger rules to classical machine learning, neural networks on landmarks and fine-tuned image CNNs, on the public HaGRIDv2 dataset (1,308,352 annotated hands, 64,155 people) with subject-disjoint splits. A LightGBM classifier on 82 landmark features reached <strong>99.26% macro-F1</strong> and a <strong>0.70% false-trigger rate</strong> on 15,440 unseen hands, 24x fewer accidental commands than the rule baseline (17.0%), in 0.9 ms per frame on a laptop CPU. A finite-state machine turns frame predictions into keystrokes and ships as a one-click Windows app (<code>run.bat</code>). In a live webcam test the system executed 93.3% of 120 requested commands correctly, with 1 false trigger in 3.0 minutes of natural talking.</p>
 <h2>1. Problem and motivation</h2>
@@ -551,7 +551,7 @@
 <li><strong>Controls:</strong> <code>P</code> pause in the preview, <code>Ctrl+Alt+P</code> global pause, <code>Q</code> quit. <code>run.bat dry</code> shows commands without sending keys. Every fired command is logged to <code>reports/live_log.csv</code>.</li>
 <li><strong>Configuration:</strong> <code>config.yaml</code> maps gestures to keys (e.g. Ctrl+F5 for Google Slides) and sets the FSM thresholds.</li>
 <li><strong>Personalisation:</strong> <code>run.bat collect</code> records own samples; <code>scripts/07_finetune_own_data.py</code> evaluates and fine-tunes on them.</li>
-<li><strong>Quality:</strong> 34 automated tests (normalisation invariances, rules, FSM timing and debouncing, key sending, an end-to-end scripted presentation through the full pipeline, model save/load and NumPy-vs-PyTorch equivalence).</li>
+<li><strong>Quality:</strong> 51 automated tests (normalisation invariances, rules, FSM timing and debouncing, key sending, an end-to-end scripted presentation through the full pipeline, model save/load and NumPy-vs-PyTorch equivalence).</li>
 </ul>
 <h2>9. Limitations and future work</h2>
 <ul>
